@@ -3,6 +3,9 @@ import { authService } from '../services/authService.js';
 import { TOKEN_STORAGE_KEY } from '../services/api.js';
 import { useChoreStore } from './choreStore.js';
 import { useDailyLogStore } from './dailyLogStore.js';
+import { useTaskStore } from './taskStore.js';
+import { useCalendarStore } from './calendarStore.js';
+import { useNoteStore } from './noteStore.js';
 import { todayKey } from '../utils/dueDate.js';
 
 // Centralized auth state. token/user are only ever written by the actions
@@ -34,22 +37,30 @@ export const useUserStore = defineStore('user', {
     },
 
     // Every way a session can end (log out, delete account, expired token)
-    // comes through here, so the previous user's chores and daily logs are
-    // dropped with it.
+    // comes through here, so everything held for the previous user is dropped
+    // with it.
     clearSession() {
       this.token = null;
       this.user = null;
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       useChoreStore().reset();
       useDailyLogStore().reset();
+      useTaskStore().reset();
+      useCalendarStore().reset();
+      useNoteStore().reset();
     },
 
-    // Chores and daily logs are per user and kept on the server, so they are
-    // fetched once a user is signed in. Not awaited: the dashboard shows as
-    // soon as it can.
+    // Everything the dashboard shows is per user and kept on the server, so
+    // it is fetched here, once per sign-in (and once when a stored session is
+    // restored on page load). Components only read the stores; fetching on
+    // mount would repeat each request for every component that shows it.
+    // Not awaited: the dashboard shows as soon as it can.
     loadUserData() {
       useChoreStore().load();
       useDailyLogStore().load();
+      useTaskStore().load();
+      useCalendarStore().load();
+      useNoteStore().load();
     },
 
     async register({ name, email, password, timezone }) {

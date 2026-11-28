@@ -36,7 +36,6 @@ async function requestRemoveNote(note) {
 }
 
 onMounted(() => {
-  noteStore.fetchNotes();
   mql = window.matchMedia(`(max-width: ${FLOATING_NOTES_MIN_WIDTH - 0.02}px)`);
   isSheetMode.value = mql.matches;
   mql.addEventListener('change', updateSheetMode);

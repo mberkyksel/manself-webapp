@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { House } from '@lucide/vue';
 import { useUserStore } from '../../stores/userStore.js';
 import { useTaskStore } from '../../stores/taskStore.js';
@@ -46,11 +46,6 @@ const todosToday = computed(
 
 const todaysChores = computed(() => choreStore.choresByDate[todayDateOnly.value] || []);
 const doneChoresCount = computed(() => todaysChores.value.filter((chore) => chore.isDone).length);
-
-onMounted(() => {
-  taskStore.fetchTasks();
-  calendarStore.fetchEvents();
-});
 </script>
 
 <template>
