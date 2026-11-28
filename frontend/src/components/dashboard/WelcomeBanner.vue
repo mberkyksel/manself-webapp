@@ -5,6 +5,7 @@ import { useUserStore } from '../../stores/userStore.js';
 import { useTaskStore } from '../../stores/taskStore.js';
 import { useCalendarStore } from '../../stores/calendarStore.js';
 import { useChoreStore } from '../../stores/choreStore.js';
+import MoodAvatar from './MoodAvatar.vue';
 
 defineProps({
   choresOpen: { type: Boolean, default: false },
@@ -64,15 +65,21 @@ onMounted(() => {
       <House :size="18" />
     </button>
 
-    <h1 class="welcome-banner__title">{{ greeting }}, {{ userStore.name }}</h1>
-    <p class="welcome-banner__subtitle">Here's what's happening today.</p>
+    <div class="welcome-banner__body">
+      <MoodAvatar />
 
-    <div class="welcome-banner__stats">
-      <span class="welcome-banner__stat">📅 {{ eventsToday }} event{{ eventsToday === 1 ? '' : 's' }} </span>
-      <span class="welcome-banner__stat">✓ {{ todosToday }} todo{{ todosToday === 1 ? '' : 's' }} </span>
-      <span v-if="todaysChores.length" class="welcome-banner__stat welcome-banner__stat--chores">
-        🧹 {{ doneChoresCount }}/{{ todaysChores.length }} house dut{{ todaysChores.length === 1 ? 'y' : 'ies' }}
-      </span>
+      <div class="welcome-banner__text">
+        <h1 class="welcome-banner__title">{{ greeting }}, {{ userStore.name }}</h1>
+        <p class="welcome-banner__subtitle">Here's what's happening today.</p>
+
+        <div class="welcome-banner__stats">
+          <span class="welcome-banner__stat">📅 {{ eventsToday }} event{{ eventsToday === 1 ? '' : 's' }} </span>
+          <span class="welcome-banner__stat">✓ {{ todosToday }} todo{{ todosToday === 1 ? '' : 's' }} </span>
+          <span v-if="todaysChores.length" class="welcome-banner__stat welcome-banner__stat--chores">
+            🧹 {{ doneChoresCount }}/{{ todaysChores.length }} house dut{{ todaysChores.length === 1 ? 'y' : 'ies' }}
+          </span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -80,6 +87,14 @@ onMounted(() => {
 <style scoped>
 .welcome-banner {
   @apply relative z-10 flex-1 rounded-2xl border border-white/70 bg-white/60 p-6 shadow-[0_8px_30px_-10px_rgba(30,41,59,0.25)] backdrop-blur-xl backdrop-saturate-150 transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300/60 hover:shadow-[0_14px_34px_-10px_rgba(79,70,229,0.35)] sm:min-w-[260px];
+}
+/* The critter (plumbob above its head) sits above the greeting while the card
+   is narrow, so the greeting keeps its width, and beside it from lg up. */
+.welcome-banner__body {
+  @apply flex flex-col items-start gap-2 lg:flex-row lg:gap-4;
+}
+.welcome-banner__text {
+  @apply min-w-0 flex-1;
 }
 /* pr-12 keeps the greeting clear of the absolutely positioned chores toggle
    (h-9 w-9 at the card's top-right corner); break-words wraps an unusually

@@ -5,6 +5,7 @@ import App from './App.vue';
 import router from './router/index.js';
 import { useUserStore } from './stores/userStore.js';
 import { useChoreStore } from './stores/choreStore.js';
+import { useDailyLogStore } from './stores/dailyLogStore.js';
 
 const app = createApp(App);
 
@@ -19,8 +20,10 @@ userStore.fetchCurrentUser().finally(() => {
   app.mount('#app');
 });
 
-// Chore edits are saved a moment after the last change; when the tab is hidden
-// or closed, send any that are still waiting instead of losing them.
+// Chore and daily-log edits are saved a moment after the last change; when the
+// tab is hidden or closed, send any that are still waiting instead of losing them.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') useChoreStore().flush();
+  if (document.visibilityState !== 'hidden') return;
+  useChoreStore().flush();
+  useDailyLogStore().flush();
 });
