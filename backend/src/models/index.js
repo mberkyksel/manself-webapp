@@ -5,6 +5,7 @@ import { Task } from './task.model.js';
 import { CalendarEvent } from './calendarEvent.model.js';
 import { Note } from './note.model.js';
 import { ChoreState } from './choreState.model.js';
+import { DailyLog } from './dailyLog.model.js';
 
 User.hasMany(Board, { foreignKey: { name: 'userId', allowNull: false }, as: 'boards' });
 Board.belongsTo(User, { foreignKey: { name: 'userId', allowNull: false }, as: 'user' });
@@ -28,4 +29,7 @@ Note.belongsTo(User, { foreignKey: { name: 'userId', allowNull: false }, as: 'us
 User.hasOne(ChoreState, { foreignKey: { name: 'userId', allowNull: false }, as: 'choreState' });
 ChoreState.belongsTo(User, { foreignKey: { name: 'userId', allowNull: false }, as: 'user' });
 
-export { sequelize, User, Board, Task, CalendarEvent, Note, ChoreState };
+User.hasMany(DailyLog, { foreignKey: { name: 'userId', allowNull: false }, as: 'dailyLogs' });
+DailyLog.belongsTo(User, { foreignKey: { name: 'userId', allowNull: false }, as: 'user' });
+
+export { sequelize, User, Board, Task, CalendarEvent, Note, ChoreState, DailyLog };

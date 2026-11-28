@@ -9,6 +9,7 @@ import weatherRoutes from './routes/weather.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import noteRoutes from './routes/note.routes.js';
 import choreRoutes from './routes/chore.routes.js';
+import dailyLogRoutes from './routes/dailyLog.routes.js';
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api/calendar-events', calendarRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/chores', choreRoutes);
+app.use('/api/daily-logs', dailyLogRoutes);
 
 app.use(errorHandler);
 

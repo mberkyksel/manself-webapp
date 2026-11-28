@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { sequelize } from '../config/database.js';
-import { User, Board, Task, CalendarEvent, Note, ChoreState } from '../models/index.js';
+import { User, Board, Task, CalendarEvent, Note, ChoreState, DailyLog } from '../models/index.js';
 
 export const DEMO_EMAIL = 'demo@manself.local';
 export const DEMO_PASSWORD = 'demo-manself';
@@ -121,6 +121,39 @@ function buildChoreState(today) {
   };
 }
 
+// The demo's needs logs: a full day yesterday (including the gym, so Fitness
+// starts part-full) and a morning's worth today. Times are minutes since
+// midnight; anything later than the visitor's current time simply doesn't
+// count yet, so the bars still make sense whenever the demo is opened.
+function buildDailyLogs(today) {
+  const [y, m, d] = today.split('-').map(Number);
+  const at = (hour, minute = 0) => hour * 60 + minute;
+  return [
+    {
+      dateKey: toDateKey(new Date(y, m - 1, d - 1)),
+      data: {
+        sleepHours: 7.5,
+        wokeAt: at(7),
+        water: [at(7, 30), at(9, 30), at(11), at(13), at(15, 30), at(18)],
+        meals: [at(8), at(12, 30), at(19)],
+        gym: [at(18, 30)],
+        vitamins: { A: at(8), B: at(8), C: at(8), D: at(8), K: at(8), omega3: at(8) },
+      },
+    },
+    {
+      dateKey: today,
+      data: {
+        sleepHours: 7,
+        wokeAt: at(7),
+        water: [at(7, 30)],
+        meals: [at(8)],
+        gym: [],
+        vitamins: { D: at(8) },
+      },
+    },
+  ];
+}
+
 // Creates the demo account if it doesn't exist, restores its credentials
 // (a visitor may have been poking at the profile), and replaces everything it
 // owns with fresh sample data. Safe to call repeatedly.
@@ -140,6 +173,7 @@ export async function resetDemoAccount({ today } = {}) {
     await Task.destroy({ where, transaction });
     await Note.destroy({ where, transaction });
     await ChoreState.destroy({ where, transaction });
+    await DailyLog.destroy({ where, transaction });
     await Board.destroy({ where, transaction });
 
     const board = await Board.create({ userId: user.id, name: 'My Board' }, { transaction });
@@ -160,7 +194,12 @@ export async function resetDemoAccount({ today } = {}) {
       { transaction }
     );
 
-    await ChoreState.create({ userId: user.id, data: buildChoreState(resolveToday(today)) }, { transaction });
+    const demoToday = resolveToday(today);
+    await ChoreState.create({ userId: user.id, data: buildChoreState(demoToday) }, { transaction });
+    await DailyLog.bulkCreate(
+      buildDailyLogs(demoToday).map((log) => ({ ...log, userId: user.id })),
+      { transaction }
+    );
 
     return user;
   });
