@@ -36,6 +36,18 @@ describe('loading', () => {
     expect(store.days['2026-11-26'].gym).toEqual([at(18)]);
   });
 
+  it("loads the day before when it's not yet 04:00", async () => {
+    vi.setSystemTime(new Date(2026, 10, 28, 1, 30));
+    service.getRange.mockResolvedValueOnce({ days: {} });
+    await useDailyLogStore().load();
+    expect(service.getRange).toHaveBeenCalledWith('2026-11-24', TODAY);
+
+    vi.setSystemTime(new Date(2026, 10, 28, 4, 0));
+    service.getRange.mockResolvedValueOnce({ days: {} });
+    await useDailyLogStore().load();
+    expect(service.getRange).toHaveBeenLastCalledWith('2026-11-25', '2026-11-28');
+  });
+
   it('ignores edits until loaded, so a failed load never overwrites the server', async () => {
     service.getRange.mockRejectedValueOnce(new Error('offline'));
     vi.spyOn(console, 'error').mockImplementation(() => {});

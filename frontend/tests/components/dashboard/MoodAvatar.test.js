@@ -19,6 +19,8 @@ const FULL_DAY = {
   gym: [at(9)],
   vitamins: { A: at(8), B: at(8), C: at(8), D: at(8), K: at(8), omega3: at(8) },
 };
+// Everything that matters for the mood, but no gym and no vitamins.
+const ESSENTIALS_DAY = { ...FULL_DAY, gym: [], vitamins: {} };
 
 async function mountWith(days) {
   service.getRange.mockResolvedValueOnce({ days });
@@ -44,12 +46,23 @@ afterEach(() => {
 });
 
 describe('MoodAvatar', () => {
-  it('shows a content critter with a green plumbob on a good day', async () => {
-    const wrapper = await mountWith({ [TODAY]: FULL_DAY });
+  it('shows a content critter with a green plumbob on a good day, gym or not', async () => {
+    const wrapper = await mountWith({ [TODAY]: ESSENTIALS_DAY });
     expect(wrapper.classes()).toContain('mood-avatar--content');
     expect(wrapper.attributes('role')).toBe('img');
     expect(wrapper.attributes('aria-label')).toMatch(/^Your critter feels content: .*Well rested/);
     expect(wrapper.find('img').attributes('src')).toMatch(/^data:image\/svg\+xml/);
+  });
+
+  it('goes Super, with a different face, when every bar is green', async () => {
+    const content = (await mountWith({ [TODAY]: ESSENTIALS_DAY })).find('img').attributes('src');
+    setActivePinia(createPinia());
+    useUserStore().user = { id: 42, name: 'Tester' };
+    const wrapper = await mountWith({ [TODAY]: FULL_DAY });
+
+    expect(wrapper.classes()).toContain('mood-avatar--super');
+    expect(wrapper.attributes('aria-label')).toMatch(/^Your critter feels super: .*Worked out today/);
+    expect(wrapper.find('img').attributes('src')).not.toBe(content);
   });
 
   it('looks worse, and says why, on a neglected day', async () => {

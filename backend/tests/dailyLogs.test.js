@@ -111,7 +111,8 @@ describe('daily logs API', () => {
       'sleep that is not in half hours': [{ sleepHours: 7.3 }],
       'negative sleep': [{ sleepHours: -1 }],
       'more sleep than a day allows': [{ sleepHours: 17 }],
-      'a wake time past midnight': [{ wokeAt: 1440 }],
+      'a time past 03:59 the next morning': [{ wokeAt: 1680 }],
+      'a glass of water past 03:59 the next morning': [{ water: [1680] }],
       'water that is not a list': [{ water: 3 }],
       'a meal time that is not a whole minute': [{ meals: [480.5] }],
       'too many glasses of water': [{ water: Array(41).fill(600) }],
@@ -129,6 +130,14 @@ describe('daily logs API', () => {
     it('rejects a date in the path that is not a date', async () => {
       const token = await registerUser('p@example.test');
       assert.equal((await saveLog(token, 'today', SAMPLE)).status, 400);
+    });
+
+    it('takes times after midnight up to 03:59, which still belong to the day', async () => {
+      const token = await registerUser('late@example.test');
+      const late = { ...EMPTY, water: [1440, 1530, 1679], vitamins: { D: 1679 } };
+      const res = await saveLog(token, '2026-11-27', late);
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, late);
     });
 
     it('drops unknown keys', async () => {

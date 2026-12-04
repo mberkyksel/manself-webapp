@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 
 const service = vi.hoisted(() => ({ getRange: vi.fn(), save: vi.fn() }));
@@ -7,6 +7,10 @@ vi.mock('../../../src/services/dailyLogService.js', () => ({ dailyLogService: se
 
 const { default: NeedsPanel } = await import('../../../src/components/dashboard/NeedsPanel.vue');
 const { useDailyLogStore } = await import('../../../src/stores/dailyLogStore.js');
+
+// Unmounting stops the shared clock (composables/useNow.js), so the next
+// panel reads the time its test set.
+enableAutoUnmount(afterEach);
 
 const TODAY = '2026-11-27';
 const at = (hour, minute = 0) => hour * 60 + minute;
@@ -46,6 +50,18 @@ describe('NeedsPanel', () => {
     expect(wrapper.text()).toContain('8 h last night');
   });
 
+  it('shows a stuffed Nutrition bar as full but yellow', async () => {
+    const { wrapper } = await mountPanel({ [TODAY]: { wokeAt: at(7), meals: [at(8), at(9), at(10)] } });
+    const nutrition = meter(wrapper, 'Nutrition');
+
+    expect(nutrition.attributes('aria-valuenow')).toBe('100');
+    expect(nutrition.attributes('aria-valuetext')).toBe('100%, stuffed');
+    expect(nutrition.find('.needs-panel__fill--fine').exists()).toBe(true);
+    expect(wrapper.text()).toContain('3 meals today, stuffed');
+    expect(wrapper.find('.needs-panel__moodlet--bad').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Stuffed');
+  });
+
   it('logs a glass of water now and fills Hydration', async () => {
     const { wrapper, store } = await mountPanel({ [TODAY]: { wokeAt: at(7) } });
     const before = Number(meter(wrapper, 'Hydration').attributes('aria-valuenow'));
@@ -65,6 +81,20 @@ describe('NeedsPanel', () => {
     await wrapper.find('[aria-label="Remove the last glass"]').trigger('click');
 
     expect(wrapper.text()).toContain('0 of 1,500 ml');
+  });
+
+  it("logs a glass at 01:30 on the day before, and counts that day's chores", async () => {
+    vi.setSystemTime(new Date(2026, 10, 28, 1, 30));
+    const { useChoreStore } = await import('../../../src/stores/choreStore.js');
+    useChoreStore().choresByDate = { [TODAY]: [{ id: 1, isDone: true }], '2026-11-28': [{ id: 2, isDone: false }] };
+    const { wrapper, store } = await mountPanel({ [TODAY]: { wokeAt: at(7) } });
+
+    await buttonNamed(wrapper, 'Glass, 250 ml').trigger('click');
+
+    expect(store.days[TODAY].water).toEqual([1530]);
+    expect(store.days['2026-11-28']).toBeUndefined();
+    expect(wrapper.text()).toContain('Chores all done');
+    expect(wrapper.text()).toContain('Getting late');
   });
 
   it('records hours slept from the picker', async () => {
