@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { dailyLogService } from '../services/dailyLogService.js';
 import { useToast } from '../composables/useToast.js';
 import { parseDateKey, toDateKey } from '../utils/recurrence.js';
-import { FITNESS_LOOKBACK_DAYS, VITAMINS, normalizeLog } from '../utils/needs.js';
+import { FITNESS_LOOKBACK_DAYS, VITAMINS, needsDay, normalizeLog } from '../utils/needs.js';
 
 // What the user logged for their needs, by day, kept on the server per user.
 // Works like the chore store: loaded after sign-in, saved a moment after the
@@ -35,8 +35,8 @@ export const useDailyLogStore = defineStore('dailyLog', {
   }),
 
   actions: {
-    // Today plus the days Fitness still remembers.
-    async load(todayKey = toDateKey(new Date())) {
+    // Today (the needs day, see needsDay) plus the days Fitness still remembers.
+    async load(todayKey = needsDay(new Date()).dateKey) {
       const mine = ++generation;
       clearTimeout(saveTimer);
       saveTimer = null;

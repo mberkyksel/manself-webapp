@@ -1,8 +1,10 @@
 import { Op } from 'sequelize';
 import { DailyLog } from '../models/index.js';
 
-// One day's log. Times are minutes since that day's midnight (0-1439) in the
-// user's own day, the same way chores are keyed by the browser's date.
+// One day's log. Times are minutes since that day's midnight in the user's
+// own day, the same way chores are keyed by the browser's date. A needs day
+// runs until 03:59 the next morning, so times go up to 27:59 (minute 1679):
+// 01:30 after midnight is 1530.
 //   sleepHours  hours slept the night before, in half hours, or null
 //   wokeAt      when the sleep was logged, or null
 //   water       one entry per 250 ml glass
@@ -25,8 +27,10 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+const LAST_MINUTE = 28 * 60 - 1;
+
 function isMinute(value) {
-  return Number.isInteger(value) && value >= 0 && value < 24 * 60;
+  return Number.isInteger(value) && value >= 0 && value <= LAST_MINUTE;
 }
 
 // A real calendar date in YYYY-MM-DD form (rejects 2026-02-30).
