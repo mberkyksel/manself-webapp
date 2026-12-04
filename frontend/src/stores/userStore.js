@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { authService } from '../services/authService.js';
 import { TOKEN_STORAGE_KEY } from '../services/api.js';
 import { useChoreStore } from './choreStore.js';
+import { useDailyLogStore } from './dailyLogStore.js';
 import { todayKey } from '../utils/dueDate.js';
 
 // Centralized auth state. token/user are only ever written by the actions
@@ -33,18 +34,22 @@ export const useUserStore = defineStore('user', {
     },
 
     // Every way a session can end (log out, delete account, expired token)
-    // comes through here, so the previous user's chores are dropped with it.
+    // comes through here, so the previous user's chores and daily logs are
+    // dropped with it.
     clearSession() {
       this.token = null;
       this.user = null;
       localStorage.removeItem(TOKEN_STORAGE_KEY);
       useChoreStore().reset();
+      useDailyLogStore().reset();
     },
 
-    // Chores are per user and kept on the server, so they are fetched once a
-    // user is signed in. Not awaited: the dashboard shows as soon as it can.
-    loadChores() {
+    // Chores and daily logs are per user and kept on the server, so they are
+    // fetched once a user is signed in. Not awaited: the dashboard shows as
+    // soon as it can.
+    loadUserData() {
       useChoreStore().load();
+      useDailyLogStore().load();
     },
 
     async register({ name, email, password, timezone }) {
@@ -53,7 +58,7 @@ export const useUserStore = defineStore('user', {
       try {
         const { token, user } = await authService.register({ name, email, password, timezone });
         this.setSession(token, user);
-        this.loadChores();
+        this.loadUserData();
         return true;
       } catch (err) {
         this.error = err.response?.data?.error?.message || 'Could not register.';
@@ -69,7 +74,7 @@ export const useUserStore = defineStore('user', {
       try {
         const { token, user } = await authService.login({ email, password });
         this.setSession(token, user);
-        this.loadChores();
+        this.loadUserData();
         return true;
       } catch (err) {
         this.error = err.response?.data?.error?.message || 'Invalid email or password.';
@@ -87,7 +92,7 @@ export const useUserStore = defineStore('user', {
       try {
         const { token, user } = await authService.demoLogin(todayKey());
         this.setSession(token, user);
-        this.loadChores();
+        this.loadUserData();
         return true;
       } catch (err) {
         this.error = err.response?.data?.error?.message || 'Could not start the demo.';
@@ -104,7 +109,7 @@ export const useUserStore = defineStore('user', {
       try {
         const { user } = await authService.me();
         this.user = user;
-        this.loadChores();
+        this.loadUserData();
       } catch {
         this.clearSession();
       }
@@ -173,9 +178,9 @@ export const useUserStore = defineStore('user', {
       }
     },
 
-    // Saves any chore edit still waiting to go out, then ends the session.
+    // Saves any edit still waiting to go out, then ends the session.
     async logout() {
-      await useChoreStore().flush();
+      await Promise.all([useChoreStore().flush(), useDailyLogStore().flush()]);
       this.clearSession();
     },
   },

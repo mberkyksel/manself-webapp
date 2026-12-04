@@ -9,6 +9,7 @@ import KanbanBoard from '../components/kanban/KanbanBoard.vue';
 import StickyNotesManager from '../components/dashboard/StickyNotesManager.vue';
 import TodayTodoTable from '../components/dashboard/TodayTodoTable.vue';
 import TodayChores from '../components/dashboard/TodayChores.vue';
+import NeedsPanel from '../components/dashboard/NeedsPanel.vue';
 import ChoresCelebration from '../components/dashboard/ChoresCelebration.vue';
 
 // WelcomeBanner and ChoresWidget are siblings here, so the open/closed state
@@ -43,6 +44,7 @@ const isChoresWidgetOpen = ref(true);
       <ClockWidget />
     </div>
 
+    <NeedsPanel />
     <TodayTodoTable />
     <TodayChores />
 

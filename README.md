@@ -3,7 +3,7 @@
 [![CI](https://github.com/mberkyksel/manself-webapp/actions/workflows/node.js.yml/badge.svg)](https://github.com/mberkyksel/manself-webapp/actions/workflows/node.js.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**manself** is a personal daily-life dashboard: a ten-day calendar, a focus-style task board, drag-to-schedule household chores, sticky notes, weather and a clock, behind a full account system. Vue 3 on the front, Express and PostgreSQL behind it, and the whole thing starts with one Docker command.
+**manself** is a personal daily-life dashboard: a ten-day calendar, a focus-style task board, drag-to-schedule household chores, a Sims-style needs panel with a mood avatar, sticky notes, weather and a clock, behind a full account system. Vue 3 on the front, Express and PostgreSQL behind it, and the whole thing starts with one Docker command.
 
 ![The manself dashboard: ten-day calendar, chores widget, weather, clock, todos and sticky notes](docs/screenshots/dashboard.png)
 
@@ -32,10 +32,11 @@ A two-minute tour:
 1. **Calendar.** The top card shows the next ten days. Press **+ Add** on a day to create an event, or **Full month** for the whole grid.
 2. **Chores.** Drag an icon from the *Home Widget* (top right) onto a day. On a chore badge: click toggles done, double-click removes it (an *Undo* toast appears), right-click (long-press on a phone) opens a menu to make it repeat: every day, on chosen weekdays, every two weeks or every month.
 3. **Celebration.** Today is one chore short of done. Click the laundry badge in *Today's Chores* to finish the day and get the confetti.
-4. **Task board.** Tick the circle on *Prepare Friday demo slides* (or drag it into **Done**): it gets a DONE stamp and the progress bar moves. The overdue and due-today chips at the top show what needs attention. Deleting a task asks for confirmation first.
-5. **Sticky notes.** On wide screens, drag a note anywhere or add one with **+ Note**. Below 1440 px wide (phones, tablets, small laptops) they turn into a bottom sheet, so they never cover the page.
-6. **Weather.** The card uses your browser location. If you block it, it falls back to a saved city, then to Berlin.
-7. **Settings.** Open the menu (top-left logo), then **Settings**, to change the name or weather city. Email, password and deletion are locked on the demo account, and the page says so.
+4. **Needs and mood.** The critter in the welcome card has a plumbob over its head, Sims style: its colour (green, yellow, orange, red) is your mood. The *Needs* card below shows why: Sleep, Hydration, Nutrition, Fitness and Vitamins bars that start low each morning and drain through the day. Log a glass of water, a meal or a gym session and watch the bars, the plumbob and the critter's face change. The mood comes from the essentials (Sleep, Hydration, Nutrition), and one of them in the red holds it at orange; get every bar green, gym and vitamins included, and the plumbob turns a glowing mint for *Super*. Finishing all of today's chores lifts the mood too, while three meals an hour apart leave the critter stuffed and more than ten hours of sleep leave it groggy.
+5. **Task board.** Tick the circle on *Prepare Friday demo slides* (or drag it into **Done**): it gets a DONE stamp and the progress bar moves. The overdue and due-today chips at the top show what needs attention. Deleting a task asks for confirmation first.
+6. **Sticky notes.** On wide screens, drag a note anywhere or add one with **+ Note**. Below 1440 px wide (phones, tablets, small laptops) they turn into a bottom sheet, so they never cover the page.
+7. **Weather.** The card uses your browser location. If you block it, it falls back to a saved city, then to Berlin.
+8. **Settings.** Open the menu (top-left logo), then **Settings**, to change the name or weather city. Email, password and deletion are locked on the demo account, and the page says so.
 
 Resize the window (or open it on a phone) to see the mobile layout.
 
@@ -60,6 +61,7 @@ Working end to end, not a skeleton:
 - **Calendar**: compact and full-month views, event CRUD, optional task linking
 - **Task board**: Now / Next / Done lanes with a progress bar, overdue and due-today chips, friendly due-date labels, one-tap completion with a DONE stamp, a collapsing Done lane, and drag-and-drop across lanes (mouse and touch, via Pointer Events)
 - **Chores widget**: drag-to-schedule onto a calendar day (mouse and touch), repeat rules (daily, weekdays, fortnightly, monthly)
+- **Needs and mood avatar**: Sims-style needs (Sleep, Hydration, Nutrition, Fitness, Vitamins) that start low each morning and drain through the day, with one-tap logging; a per-user critter whose plumbob colour and face follow the mood (with a Super mood when every bar is green), with moodlets explaining it (also its text alternative). Each day's log is stored per user on the server for a future history view; the bars and mood are worked out from it in the browser
 - **Sticky notes**: free-drag positioning from 1440 px wide up, a stacked bottom-sheet list below that (no free positioning there - they would cover the page)
 - **Today's Todos**: due-today and overdue tasks, inline complete toggle
 - **Feedback**: toast notifications, confirm dialogs before destructive actions, and an *Undo* for removed chores; helpful empty states
@@ -100,10 +102,10 @@ To change anything, copy `.env.example` to `.env` next to `docker-compose.yml` (
 
 ## Demo mode
 
-With `DEMO_MODE=true` (set in `.env`, see `.env.example`) the login and register pages show a **Try the demo** button. One click logs into a shared sample account (`demo@manself.local` / `demo-manself`) that is reset to fresh, date-relative data every time: tasks due today and overdue, upcoming calendar events, sticky notes, and scheduled chores (today is one chore short of done, so finishing it shows the confetti).
+With `DEMO_MODE=true` (set in `.env`, see `.env.example`) the login and register pages show a **Try the demo** button. One click logs into a shared sample account (`demo@manself.local` / `demo-manself`) that is reset to fresh, date-relative data every time: tasks due today and overdue, upcoming calendar events, sticky notes, scheduled chores (today is one chore short of done, so finishing it shows the confetti), and a needs log (a full day yesterday, including the gym, and this morning's sleep, breakfast and first glass of water).
 
 - `npm run seed` (in `backend/`) runs the same reset from the command line.
-- Everything the demo shows (tasks, events, notes and chores) is stored on the server per user and reset on each demo login, like any other account's data. The browser sends its own date so the demo's chores line up with the visitor's "today".
+- Everything the demo shows (tasks, events, notes, chores and the needs log) is stored on the server per user and reset on each demo login, like any other account's data. The browser sends its own date so the demo's chores line up with the visitor's "today".
 - Email, password and account deletion are blocked on the demo account. Leave `DEMO_MODE` off for any real deployment.
 
 ## Local development
@@ -203,7 +205,7 @@ Both apps run in CI on every push and pull request (`.github/workflows/node.js.y
 cd frontend && npm test
 ```
 
-Covers the chore store (loading and saving per user, recurrence, skipped days, undo), toasts, confirm dialogs, chore removal with undo, the auth store, the weather fallback order, and the "all chores done" celebration.
+Covers the chore store (loading and saving per user, recurrence, skipped days, undo), the needs and mood rules, the daily-log store, the needs panel and the mood avatar, toasts, confirm dialogs, chore removal with undo, the auth store, the weather fallback order, and the "all chores done" celebration.
 
 **Backend** (Node's built-in test runner + supertest) runs the real Express app against a real Postgres, so the migrations and their cascading deletes are exercised. It uses a **separate database** and refuses to run if the database name doesn't contain `test`, because the tests truncate tables:
 
@@ -215,7 +217,7 @@ npm run test:setup   # runs the migrations on the test database
 npm test
 ```
 
-Covers register/login/token checks, profile, password and email changes, account deletion (including that owned data is deleted), per-user data isolation (including chores: an account never sees another's, and a new account after the demo starts empty), demo mode and its restrictions, and the weather endpoint (with the upstream API stubbed).
+Covers register/login/token checks, profile, password and email changes, account deletion (including that owned data is deleted), per-user data isolation (including chores and daily logs: an account never sees another's, and a new account after the demo starts empty), daily-log validation, demo mode and its restrictions, and the weather endpoint (with the upstream API stubbed).
 
 ## Project structure
 
@@ -236,6 +238,7 @@ manself-webapp/
 ## Credits
 
 - Fonts: [Fredoka](https://github.com/hafontia/Fredoka-One) for the wordmark (SIL Open Font License 1.1, see `frontend/src/assets/fonts/fredoka-OFL.txt`) and Permanent Marker by Font Diner for the sticky notes (Apache License 2.0, see `frontend/src/assets/fonts/permanent-marker-APACHE-2.0.txt`). Both are self-hosted.
+- Mood avatar: the "Critters" style from [DiceBear](https://www.dicebear.com) (CC0 1.0), drawn in the browser by the DiceBear library (MIT), so no avatar request leaves the app. The built app serves the notice at `/third-party-notices.txt` (source: `frontend/public/third-party-notices.txt`).
 - Icons: [Lucide](https://lucide.dev/) (ISC). Animated weather icons: [Skycons](https://github.com/darkskyapp/skycons) (MIT).
 - Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, used when no OpenWeather key is set) and [OpenWeather](https://openweathermap.org/) (when one is).
 
