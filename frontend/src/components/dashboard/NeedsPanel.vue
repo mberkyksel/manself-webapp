@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Dumbbell, GlassWater, Minus, Moon, Pill, Plus, Utensils } from '@lucide/vue';
 import { useMood } from '../../composables/useMood.js';
 import { useDailyLogStore } from '../../stores/dailyLogStore.js';
-import { VITAMINS, WATER_GOAL_ML, bandFor } from '../../utils/needs.js';
+import { STUFFED_NUTRITION, VITAMINS, WATER_GOAL_ML, bandFor } from '../../utils/needs.js';
 
 // The Sims-style needs panel: one bar per need, draining through the day,
 // with the buttons that fill it right next to it. What's logged is saved per
@@ -42,7 +42,9 @@ const rows = computed(() => {
       key: 'nutrition',
       label: 'Nutrition',
       icon: Utensils,
-      fact: `${facts.meals} meal${facts.meals === 1 ? '' : 's'} today`,
+      fact: `${facts.meals} meal${facts.meals === 1 ? '' : 's'} today${facts.stuffed ? ', stuffed' : ''}`,
+      // Stuffed: the bar stays full but goes yellow, as the mood counts it.
+      band: facts.stuffed ? { ...bandFor(STUFFED_NUTRITION), label: 'Stuffed' } : null,
     },
     {
       key: 'fitness',
@@ -58,7 +60,7 @@ const rows = computed(() => {
     },
   ].map((row) => {
     const level = levels[row.key];
-    return { ...row, percent: Math.round(level * 100), band: bandFor(level) };
+    return { ...row, percent: Math.round(level * 100), band: row.band ?? bandFor(level) };
   });
 });
 
@@ -216,6 +218,9 @@ const toggleVitamin = (key) => dailyLogStore.toggleVitamin(todayKey.value, key, 
 }
 .needs-panel__mood-dot {
   @apply h-2 w-2 rounded-full bg-current;
+}
+.needs-panel__mood--super {
+  @apply bg-teal-50 text-teal-700;
 }
 .needs-panel__mood--content {
   @apply bg-emerald-50 text-emerald-700;

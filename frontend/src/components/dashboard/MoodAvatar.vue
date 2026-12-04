@@ -4,7 +4,7 @@ import { useMood } from '../../composables/useMood.js';
 import { useUserStore } from '../../stores/userStore.js';
 
 // The user's critter with a plumbob over its head, Sims style: the plumbob's
-// colour is the overall mood, the face follows the mood too, and it looks
+// colour is the overall mood (a glowing mint one for Super), the face follows the mood too, and it looks
 // sleepy when Sleep is low or it's getting late.
 //
 // The critter comes from DiceBear's "Critters" style (CC0). It is drawn here
@@ -12,12 +12,13 @@ import { useUserStore } from '../../stores/userStore.js';
 // is loaded on demand to keep it out of the first page load.
 
 const EXPRESSIONS = {
-  content: {
+  super: {
     eyesVariant: 'happy',
     mouthVariant: 'laugh',
     cheeksProbability: 100,
     cheeksVariant: 'blush',
   },
+  content: { eyesVariant: 'happy', mouthVariant: 'smile', cheeksProbability: 0 },
   fine: { eyesVariant: 'round', mouthVariant: 'smile', cheeksProbability: 0 },
   uneasy: {
     eyesVariant: 'sideeye',
@@ -70,6 +71,7 @@ const src = computed(() => {
     animationVariant: 'slow',
     // No square behind it: the critter stands on the welcome card's glass.
     backgroundColor: [],
+    bodyVariant: ['block', 'chimney', 'steps', 'squat'],
   }).toDataUri();
 });
 
@@ -95,6 +97,16 @@ const label = computed(() => {
   @apply flex shrink-0 flex-col items-center gap-1;
   --plumbob-top: theme('colors.emerald.400');
   --plumbob-bottom: theme('colors.emerald.500');
+}
+.mood-avatar--super {
+  --plumbob-top: theme('colors.teal.300');
+  --plumbob-bottom: theme('colors.teal.500');
+}
+.mood-avatar--super .mood-avatar__plumbob {
+  filter: drop-shadow(0 0 5px theme('colors.teal.300'));
+  animation:
+    mood-avatar-bob 2.4s ease-in-out infinite,
+    mood-avatar-glow 2.4s ease-in-out infinite;
 }
 .mood-avatar--fine {
   --plumbob-top: theme('colors.amber.300');
@@ -137,8 +149,19 @@ const label = computed(() => {
     transform: translateY(-3px);
   }
 }
+@keyframes mood-avatar-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px theme('colors.teal.300'));
+  }
+  50% {
+    filter: drop-shadow(0 0 8px theme('colors.teal.300'));
+  }
+}
+/* No bob and no pulsing glow; Super keeps a steady glow. */
 @media (prefers-reduced-motion: reduce) {
-  .mood-avatar__plumbob {
+  .mood-avatar__plumbob,
+  .mood-avatar--super .mood-avatar__plumbob {
     animation: none;
   }
 }
