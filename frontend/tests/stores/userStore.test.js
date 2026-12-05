@@ -3,6 +3,10 @@ import { createPinia, setActivePinia } from 'pinia';
 
 vi.mock('../../src/services/api.js', () => ({ TOKEN_STORAGE_KEY: 'manself_token', api: {} }));
 vi.mock('../../src/services/choreService.js', () => ({ choreService: { get: vi.fn(), save: vi.fn() } }));
+vi.mock('../../src/services/dailyLogService.js', () => ({ dailyLogService: { getRange: vi.fn(), save: vi.fn() } }));
+vi.mock('../../src/services/taskService.js', () => ({ taskService: { list: vi.fn() } }));
+vi.mock('../../src/services/calendarService.js', () => ({ calendarService: { list: vi.fn() } }));
+vi.mock('../../src/services/noteService.js', () => ({ noteService: { list: vi.fn() } }));
 vi.mock('../../src/services/authService.js', () => ({
   authService: {
     register: vi.fn(),
@@ -18,8 +22,15 @@ vi.mock('../../src/services/authService.js', () => ({
 
 const { authService } = await import('../../src/services/authService.js');
 const { choreService } = await import('../../src/services/choreService.js');
+const { dailyLogService } = await import('../../src/services/dailyLogService.js');
+const { taskService } = await import('../../src/services/taskService.js');
+const { calendarService } = await import('../../src/services/calendarService.js');
+const { noteService } = await import('../../src/services/noteService.js');
 const { useUserStore } = await import('../../src/stores/userStore.js');
 const { useChoreStore } = await import('../../src/stores/choreStore.js');
+const { useTaskStore } = await import('../../src/stores/taskStore.js');
+const { useCalendarStore } = await import('../../src/stores/calendarStore.js');
+const { useNoteStore } = await import('../../src/stores/noteStore.js');
 
 const USER = { id: 1, name: 'Tess', email: 'tess@example.test', timezone: 'Europe/Berlin', location: null, isDemo: false };
 
@@ -33,6 +44,10 @@ beforeEach(() => {
   // Every test starts with a fresh account that has no chores, and no remembered calls.
   choreService.get.mockReset().mockResolvedValue({ choresByDate: {}, recurringSeries: {} });
   choreService.save.mockReset().mockResolvedValue({});
+  dailyLogService.getRange.mockReset().mockResolvedValue({ days: {} });
+  taskService.list.mockReset().mockResolvedValue([]);
+  calendarService.list.mockReset().mockResolvedValue([]);
+  noteService.list.mockReset().mockResolvedValue([]);
 });
 
 describe('login', () => {
@@ -254,5 +269,69 @@ describe('account changes', () => {
 
     expect(await store.deleteAccount({ currentPassword: 'pw' })).toBe(true);
     expect(store.isAuthenticated).toBe(false);
+  });
+});
+
+// Each of these is one request the dashboard needs, made once per sign-in.
+const LOADS = () => [choreService.get, dailyLogService.getRange, taskService.list, calendarService.list, noteService.list];
+
+describe('signed-in data is loaded once per sign-in', () => {
+  const SIGN_INS = {
+    login: (store) => store.login({ email: USER.email, password: 'pw' }),
+    register: (store) => store.register({ name: 'New', email: 'new@example.test', password: 'password-123', timezone: 'UTC' }),
+    'demo login': (store) => store.loginAsDemo(),
+    'restoring a stored session': (store) => store.fetchCurrentUser(),
+  };
+
+  it.each(Object.keys(SIGN_INS))('%s fetches chores, daily logs, tasks, events and notes exactly once', async (way) => {
+    localStorage.setItem('manself_token', 'stored');
+    setActivePinia(createPinia());
+    authService.login.mockResolvedValue({ token: 'tok', user: USER });
+    authService.register.mockResolvedValue({ token: 'tok', user: USER });
+    authService.demoLogin.mockResolvedValue({ token: 'tok', user: { ...USER, isDemo: true } });
+    authService.me.mockResolvedValue({ user: USER });
+
+    await SIGN_INS[way](useUserStore());
+    await tick();
+
+    for (const load of LOADS()) expect(load).toHaveBeenCalledOnce();
+  });
+
+  it('fetches nothing when signing in fails', async () => {
+    authService.login.mockRejectedValue(serverError('Invalid email or password'));
+    await useUserStore().login({ email: 'x', password: 'y' });
+    for (const load of LOADS()) expect(load).not.toHaveBeenCalled();
+  });
+
+  it("drops the previous user's tasks, events and notes when the session ends", async () => {
+    authService.login.mockResolvedValue({ token: 'tok', user: USER });
+    taskService.list.mockResolvedValue([{ id: 1, title: 'Mine', status: 'todo', position: 1 }]);
+    calendarService.list.mockResolvedValue([{ id: 1, title: 'Dentist' }]);
+    noteService.list.mockResolvedValue([{ id: 1, text: 'secret', zIndex: 1 }]);
+    const store = useUserStore();
+    await store.login({ email: USER.email, password: 'pw' });
+    await tick();
+    expect(useTaskStore().tasks).toHaveLength(1);
+
+    await store.logout();
+
+    expect(useTaskStore().tasks).toEqual([]);
+    expect(useCalendarStore().events).toEqual([]);
+    expect(useNoteStore().notes).toEqual([]);
+  });
+
+  it('ignores tasks that arrive after the user already signed out', async () => {
+    authService.login.mockResolvedValue({ token: 'tok', user: USER });
+    let respond;
+    taskService.list.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    const store = useUserStore();
+    await store.login({ email: USER.email, password: 'pw' });
+
+    await store.logout();
+    respond([{ id: 1, title: 'Late', status: 'todo', position: 1 }]);
+    await tick();
+
+    expect(useTaskStore().tasks).toEqual([]);
+    expect(useTaskStore().loading).toBe(false);
   });
 });

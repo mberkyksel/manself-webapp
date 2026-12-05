@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import KanbanColumn from './KanbanColumn.vue';
 import BoardProgress from './BoardProgress.vue';
 import { useTaskStore } from '../../stores/taskStore.js';
@@ -24,10 +24,6 @@ const progress = computed(() => {
     overdue: open.filter((task) => task.dueDate && task.dueDate < today).length,
     dueToday: open.filter((task) => task.dueDate === today).length,
   };
-});
-
-onMounted(() => {
-  taskStore.fetchTasks();
 });
 </script>
 

@@ -8,6 +8,7 @@ vi.mock('../../../src/services/noteService.js', () => ({
 }));
 
 const { default: StickyNotesManager } = await import('../../../src/components/dashboard/StickyNotesManager.vue');
+const { useNoteStore } = await import('../../../src/stores/noteStore.js');
 
 const NOTES = [{ id: 1, text: 'hello', color: 'yellow', positionX: 9999, positionY: 340, zIndex: 1 }];
 
@@ -19,7 +20,9 @@ function setViewportWidth(width) {
   });
 }
 
+// Notes are loaded once per sign-in by the store, not by the component.
 async function mountManager() {
+  await useNoteStore().load();
   const wrapper = mount(StickyNotesManager, { global: { stubs: { teleport: true } } });
   await flushPromises();
   return wrapper;

@@ -4,6 +4,9 @@ import { useToast } from '../composables/useToast.js';
 
 const MAX_NOTES = 5;
 const NOTE_SIZE = 200;
+// Bumped by every load() and reset(), so a response that arrives after the
+// user signed out (or another sign-in began) is ignored instead of applied.
+let generation = 0;
 
 export const useNoteStore = defineStore('note', {
   state: () => ({
@@ -17,17 +20,29 @@ export const useNoteStore = defineStore('note', {
   },
 
   actions: {
-    async fetchNotes() {
+    // Fetches the signed-in user's notes. Called once per sign-in (see
+    // userStore.loadUserData), not by the component that shows them.
+    async load() {
+      const mine = ++generation;
       this.loading = true;
       this.error = null;
       try {
-        this.notes = await noteService.list();
+        const notes = await noteService.list();
+        if (mine !== generation) return;
+        this.notes = notes;
       } catch (err) {
+        if (mine !== generation) return;
         this.error = 'Could not load notes. Is the backend running?';
         console.error(err);
       } finally {
-        this.loading = false;
+        if (mine === generation) this.loading = false;
       }
+    },
+
+    // Forgets the previous user's notes when the session ends.
+    reset() {
+      generation += 1;
+      this.$reset();
     },
 
     async addNote() {

@@ -6,6 +6,9 @@ import { useToast } from '../composables/useToast.js';
 // How long a just-finished task keeps playing its "DONE" stamp animation.
 const STAMP_MS = 700;
 let stampTimer = null;
+// Bumped by every load() and reset(), so a response that arrives after the
+// user signed out (or another sign-in began) is ignored instead of applied.
+let generation = 0;
 
 export const useTaskStore = defineStore('task', {
   state: () => ({
@@ -43,17 +46,30 @@ export const useTaskStore = defineStore('task', {
       }, STAMP_MS);
     },
 
-    async fetchTasks() {
+    // Fetches the signed-in user's tasks. Called once per sign-in (see
+    // userStore.loadUserData), not by the components that show them.
+    async load() {
+      const mine = ++generation;
       this.loading = true;
       this.error = null;
       try {
-        this.tasks = await taskService.list();
+        const tasks = await taskService.list();
+        if (mine !== generation) return;
+        this.tasks = tasks;
       } catch (err) {
+        if (mine !== generation) return;
         this.error = 'Could not load tasks. Is the backend running?';
         console.error(err);
       } finally {
-        this.loading = false;
+        if (mine === generation) this.loading = false;
       }
+    },
+
+    // Forgets the previous user's tasks when the session ends.
+    reset() {
+      generation += 1;
+      clearTimeout(stampTimer);
+      this.$reset();
     },
 
     async addTask({ title, status = 'todo', priority = 'medium', dueDate = null }) {

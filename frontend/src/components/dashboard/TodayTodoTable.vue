@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { useTaskStore } from '../../stores/taskStore.js';
 
 const taskStore = useTaskStore();
@@ -37,10 +37,6 @@ function isOverdue(task) {
 function onCheckToggle(task, checked) {
   taskStore.updateTask(task.id, { status: checked ? 'done' : 'todo' });
 }
-
-onMounted(() => {
-  taskStore.fetchTasks();
-});
 </script>
 
 <template>

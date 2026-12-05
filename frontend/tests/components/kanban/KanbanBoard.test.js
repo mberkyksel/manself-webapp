@@ -9,12 +9,15 @@ vi.mock('../../../src/services/taskService.js', () => ({
 vi.mock('../../../src/services/calendarService.js', () => ({ calendarService: {} }));
 
 const { default: KanbanBoard } = await import('../../../src/components/kanban/KanbanBoard.vue');
+const { useTaskStore } = await import('../../../src/stores/taskStore.js');
 
 // Wednesday 7 Oct 2026, local noon.
 const task = (id, status, extra = {}) => ({ id, title: `Task ${id}`, status, priority: 'medium', position: id, dueDate: null, ...extra });
 
+// Tasks are loaded once per sign-in by the store, not by the board.
 async function mountBoard(tasks) {
   list.mockResolvedValue(tasks);
+  await useTaskStore().load();
   const wrapper = mount(KanbanBoard);
   await flushPromises();
   return wrapper;

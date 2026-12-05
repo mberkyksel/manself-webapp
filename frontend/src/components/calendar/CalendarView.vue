@@ -112,8 +112,6 @@ function toggleExpanded() {
   isExpanded.value = !isExpanded.value;
 }
 
-onMounted(calendarStore.fetchEvents);
-onMounted(taskStore.fetchTasks);
 // Catches date rollover across app sessions (e.g. reopening after a few
 // days away) so recurring series stay filled up to their window.
 onMounted(choreStore.materializeSeries);
