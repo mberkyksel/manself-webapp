@@ -243,10 +243,11 @@ describe('demo mode', () => {
 
   it('resets renamed data back to the sample data on the next demo login', async () => {
     const first = await request(app).post('/api/auth/demo');
-    await request(app).patch('/api/auth/profile').set(auth(first.body.token)).send({ name: 'Vandal' });
+    await request(app).patch('/api/auth/profile').set(auth(first.body.token)).send({ name: 'Vandal', location: 'Nowhere' });
 
     const second = await request(app).post('/api/auth/demo');
-    assert.equal(second.body.user.name, 'Demo User');
+    assert.equal(second.body.user.name, 'Alex');
+    assert.equal(second.body.user.location, 'Berlin');
   });
 
   it('lets the demo account change its name but not its credentials or existence', async () => {

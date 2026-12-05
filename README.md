@@ -102,7 +102,7 @@ To change anything, copy `.env.example` to `.env` next to `docker-compose.yml` (
 
 ## Demo mode
 
-With `DEMO_MODE=true` (set in `.env`, see `.env.example`) the login and register pages show a **Try the demo** button. One click logs into a shared sample account (`demo@manself.local` / `demo-manself`) that is reset to fresh, date-relative data every time: tasks due today and overdue, upcoming calendar events, sticky notes, scheduled chores (today is one chore short of done, so finishing it shows the confetti), and a needs log (a full day yesterday, including the gym, and this morning's sleep, breakfast and first glass of water).
+With `DEMO_MODE=true` (set in `.env`, see `.env.example`) the login and register pages show a **Try the demo** button. One click logs into a shared sample account (`demo@manself.local` / `demo-manself`), named Alex with Berlin as its weather city, that is reset to fresh, date-relative data every time: tasks due today and overdue, upcoming calendar events, sticky notes, scheduled chores (today is one chore short of done, so finishing it shows the confetti), and a needs log (a full day yesterday, including the gym, and this morning's sleep, breakfast and first glass of water).
 
 - `npm run seed` (in `backend/`) runs the same reset from the command line.
 - Everything the demo shows (tasks, events, notes, chores and the needs log) is stored on the server per user and reset on each demo login, like any other account's data. The browser sends its own date so the demo's chores line up with the visitor's "today".
