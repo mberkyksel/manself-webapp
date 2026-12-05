@@ -6,8 +6,10 @@ import { User, Board, Task, CalendarEvent, Note, ChoreState, DailyLog } from '..
 export const DEMO_EMAIL = 'demo@manself.local';
 export const DEMO_PASSWORD = 'demo-manself';
 
-const DEMO_NAME = 'Demo User';
+const DEMO_NAME = 'Alex';
 const DEMO_TIMEZONE = 'Europe/Berlin';
+// Weather city for when the browser won't share its location.
+const DEMO_LOCATION = 'Berlin';
 const SALT_ROUNDS = 10;
 
 function dayAt(offset, hour = 0, minute = 0) {
@@ -165,10 +167,13 @@ export async function resetDemoAccount({ today } = {}) {
   return sequelize.transaction(async (transaction) => {
     const [user] = await User.findOrCreate({
       where: { email: DEMO_EMAIL },
-      defaults: { name: DEMO_NAME, passwordHash, timezone: DEMO_TIMEZONE },
+      defaults: { name: DEMO_NAME, passwordHash, timezone: DEMO_TIMEZONE, location: DEMO_LOCATION },
       transaction,
     });
-    await user.update({ name: DEMO_NAME, passwordHash, timezone: DEMO_TIMEZONE, location: null }, { transaction });
+    await user.update(
+      { name: DEMO_NAME, passwordHash, timezone: DEMO_TIMEZONE, location: DEMO_LOCATION },
+      { transaction },
+    );
 
     const where = { userId: user.id };
     await CalendarEvent.destroy({ where, transaction });
