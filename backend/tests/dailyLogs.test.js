@@ -15,12 +15,13 @@ async function registerUser(email) {
 const getLogs = (token, from, to) => request(app).get('/api/daily-logs').query({ from, to }).set(auth(token));
 const saveLog = (token, dateKey, body) => request(app).put(`/api/daily-logs/${dateKey}`).set(auth(token)).send(body);
 
-const EMPTY = { sleepHours: null, wokeAt: null, water: [], meals: [], gym: [], vitamins: {} };
+const EMPTY = { sleepHours: null, wokeAt: null, water: [], meals: {}, snacks: [], gym: [], vitamins: {} };
 const SAMPLE = {
   sleepHours: 7.5,
   wokeAt: 420,
   water: [450, 600],
-  meals: [480],
+  meals: { breakfast: 480, dinner: 1140 },
+  snacks: [930],
   gym: [1110],
   vitamins: { A: 480, omega3: 485 },
 };
@@ -114,7 +115,10 @@ describe('daily logs API', () => {
       'a time past 03:59 the next morning': [{ wokeAt: 1680 }],
       'a glass of water past 03:59 the next morning': [{ water: [1680] }],
       'water that is not a list': [{ water: 3 }],
-      'a meal time that is not a whole minute': [{ meals: [480.5] }],
+      'meals as a plain list (the old format)': [{ meals: [480] }],
+      'an unknown meal': [{ meals: { brunch: 600 } }],
+      'a meal time that is not a whole minute': [{ meals: { lunch: 750.5 } }],
+      'more than ten snacks': [{ snacks: Array(11).fill(900) }],
       'too many glasses of water': [{ water: Array(41).fill(600) }],
       'an unknown vitamin': [{ vitamins: { E: 480 } }],
       'a vitamin without a time': [{ vitamins: { A: true } }],

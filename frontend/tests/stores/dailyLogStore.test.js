@@ -77,11 +77,12 @@ describe('loading', () => {
 });
 
 describe('logging', () => {
-  it('adds a glass, a meal and a gym session at the given minute, saving the day once', async () => {
+  it('adds glasses, a meal, a snack and a gym session at the given minute, saving the day once', async () => {
     const store = await loadedStore();
     store.addEntry(TODAY, 'water', at(8));
     store.addEntry(TODAY, 'water', at(9));
-    store.addEntry(TODAY, 'meals', at(8, 15));
+    store.toggleMeal(TODAY, 'breakfast', at(8, 15));
+    store.addEntry(TODAY, 'snacks', at(16));
     store.addEntry(TODAY, 'gym', at(18));
 
     expect(service.save).not.toHaveBeenCalled();
@@ -92,7 +93,8 @@ describe('logging', () => {
       sleepHours: null,
       wokeAt: null,
       water: [at(8), at(9)],
-      meals: [at(8, 15)],
+      meals: { breakfast: at(8, 15) },
+      snacks: [at(16)],
       gym: [at(18)],
       vitamins: {},
     });
@@ -103,13 +105,33 @@ describe('logging', () => {
     store.removeLastEntry(TODAY, 'water');
     expect(store.days[TODAY].water).toEqual([at(8)]);
 
-    store.removeLastEntry(TODAY, 'meals');
-    expect(store.days[TODAY].meals).toEqual([]);
+    store.removeLastEntry(TODAY, 'snacks');
+    expect(store.days[TODAY].snacks).toEqual([]);
+  });
+
+  it('toggles breakfast, lunch and dinner, each at most once a day', async () => {
+    const store = await loadedStore();
+    store.toggleMeal(TODAY, 'lunch', at(12));
+    store.toggleMeal(TODAY, 'dinner', at(19));
+    expect(store.days[TODAY].meals).toEqual({ lunch: at(12), dinner: at(19) });
+
+    store.toggleMeal(TODAY, 'lunch', at(13));
+    expect(store.days[TODAY].meals).toEqual({ dinner: at(19) });
+
+    store.toggleMeal(TODAY, 'brunch', at(11));
+    expect(store.days[TODAY].meals).toEqual({ dinner: at(19) });
+  });
+
+  it('stops at ten snacks a day', async () => {
+    const store = await loadedStore();
+    for (let i = 0; i < 12; i += 1) store.addEntry(TODAY, 'snacks', at(15) + i);
+    expect(store.days[TODAY].snacks).toHaveLength(10);
   });
 
   it('ignores kinds it does not know', async () => {
     const store = await loadedStore();
     store.addEntry(TODAY, 'coffee', at(8));
+    store.addEntry(TODAY, 'meals', at(8));
     store.toggleVitamin(TODAY, 'E', at(8));
     expect(store.days).toEqual({});
   });

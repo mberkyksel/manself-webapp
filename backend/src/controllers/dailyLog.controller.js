@@ -8,13 +8,15 @@ import { DailyLog } from '../models/index.js';
 //   sleepHours  hours slept the night before, in half hours, or null
 //   wokeAt      when the sleep was logged, or null
 //   water       one entry per 250 ml glass
-//   meals       one entry per meal
+//   meals       { breakfast, lunch, dinner }: when each was had, absent if not
+//   snacks      one entry per snack, at most 10
 //   gym         one entry per session
 //   vitamins    { A, B, C, D, K, omega3 }: when each was taken, absent if not
-export const EMPTY_DAILY_LOG = { sleepHours: null, wokeAt: null, water: [], meals: [], gym: [], vitamins: {} };
+export const EMPTY_DAILY_LOG = { sleepHours: null, wokeAt: null, water: [], meals: {}, snacks: [], gym: [], vitamins: {} };
 
+export const MEALS = ['breakfast', 'lunch', 'dinner'];
 export const VITAMINS = ['A', 'B', 'C', 'D', 'K', 'omega3'];
-const LIST_LIMITS = { water: 40, meals: 20, gym: 10 };
+const LIST_LIMITS = { water: 40, snacks: 10, gym: 10 };
 const MAX_SLEEP_HOURS = 16;
 // A year at a time (a leap year included, both ends counted) is plenty for
 // any history view and keeps one request bounded.
@@ -59,6 +61,14 @@ export function parseDailyLog(body) {
     if (list.length > limit) return { error: `too many ${key} entries (limit ${limit})` };
     value[key] = list;
   }
+
+  const meals = body.meals ?? {};
+  if (!isPlainObject(meals)) return { error: 'meals must be an object' };
+  for (const [name, at] of Object.entries(meals)) {
+    if (!MEALS.includes(name)) return { error: `unknown meal "${name}"` };
+    if (!isMinute(at)) return { error: `${name} needs the minute it was had` };
+  }
+  value.meals = meals;
 
   const vitamins = body.vitamins ?? {};
   if (!isPlainObject(vitamins)) return { error: 'vitamins must be an object' };

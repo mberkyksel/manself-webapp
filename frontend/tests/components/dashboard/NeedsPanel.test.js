@@ -50,16 +50,44 @@ describe('NeedsPanel', () => {
     expect(wrapper.text()).toContain('8 h last night');
   });
 
-  it('shows a stuffed Nutrition bar as full but yellow', async () => {
-    const { wrapper } = await mountPanel({ [TODAY]: { wokeAt: at(7), meals: [at(8), at(9), at(10)] } });
-    const nutrition = meter(wrapper, 'Nutrition');
+  it('logs breakfast with a toggle that can be taken back', async () => {
+    const { wrapper, store } = await mountPanel({ [TODAY]: { wokeAt: at(7) } });
+    const before = Number(meter(wrapper, 'Nutrition').attributes('aria-valuenow'));
+    const breakfast = () => buttonNamed(wrapper, 'Breakfast');
 
-    expect(nutrition.attributes('aria-valuenow')).toBe('100');
-    expect(nutrition.attributes('aria-valuetext')).toBe('100%, stuffed');
-    expect(nutrition.find('.needs-panel__fill--fine').exists()).toBe(true);
-    expect(wrapper.text()).toContain('3 meals today, stuffed');
-    expect(wrapper.find('.needs-panel__moodlet--bad').exists()).toBe(true);
-    expect(wrapper.text()).toContain('Stuffed');
+    await breakfast().trigger('click');
+    expect(store.days[TODAY].meals).toEqual({ breakfast: at(10) });
+    expect(breakfast().attributes('aria-pressed')).toBe('true');
+    expect(Number(meter(wrapper, 'Nutrition').attributes('aria-valuenow'))).toBeGreaterThan(before);
+    expect(wrapper.text()).toContain('1 of 3 meals');
+
+    await breakfast().trigger('click');
+    expect(store.days[TODAY].meals).toEqual({});
+    expect(breakfast().attributes('aria-pressed')).toBe('false');
+  });
+
+  it('counts snacks up to ten, and past five turns Nutrition red with a moodlet', async () => {
+    const { wrapper, store } = await mountPanel({
+      [TODAY]: { sleepHours: 8, wokeAt: at(7), meals: { breakfast: at(8) }, water: [at(8), at(9), at(9, 30)] },
+    });
+    const add = wrapper.find('button[aria-label="Add a snack"]');
+    const remove = wrapper.find('button[aria-label="Remove the last snack"]');
+    expect(remove.attributes('disabled')).toBeDefined();
+
+    for (let i = 0; i < 5; i += 1) await add.trigger('click');
+    expect(wrapper.text()).toContain('5 snacks');
+    expect(wrapper.text()).not.toContain('Too many snacks');
+
+    for (let i = 0; i < 5; i += 1) await add.trigger('click');
+    expect(store.days[TODAY].snacks).toHaveLength(10);
+    expect(add.attributes('disabled')).toBeDefined();
+    expect(meter(wrapper, 'Nutrition').attributes('aria-valuenow')).toBe('0');
+    expect(wrapper.text()).toContain('1 of 3 meals, 10 snacks (too many)');
+    expect(wrapper.text()).toContain('Too many snacks');
+    expect(wrapper.text()).not.toMatch(/Mood: (Content|Super)/);
+
+    await remove.trigger('click');
+    expect(store.days[TODAY].snacks).toHaveLength(9);
   });
 
   it('logs a glass of water now and fills Hydration', async () => {

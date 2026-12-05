@@ -2,14 +2,15 @@ import { defineStore } from 'pinia';
 import { dailyLogService } from '../services/dailyLogService.js';
 import { useToast } from '../composables/useToast.js';
 import { parseDateKey, toDateKey } from '../utils/recurrence.js';
-import { FITNESS_LOOKBACK_DAYS, VITAMINS, needsDay, normalizeLog } from '../utils/needs.js';
+import { FITNESS_LOOKBACK_DAYS, MAX_SNACKS, MEALS, VITAMINS, needsDay, normalizeLog } from '../utils/needs.js';
 
 // What the user logged for their needs, by day, kept on the server per user.
 // Works like the chore store: loaded after sign-in, saved a moment after the
 // last change, dropped when the session ends.
 
 const SAVE_DELAY_MS = 400;
-const LIST_KINDS = ['water', 'meals', 'gym'];
+const LIST_KINDS = ['water', 'snacks', 'gym'];
+const LIST_LIMITS = { snacks: MAX_SNACKS };
 
 let saveTimer = null;
 // Days changed since they were last saved.
@@ -113,20 +114,30 @@ export const useDailyLogStore = defineStore('dailyLog', {
       });
     },
 
-    // One glass of water, one meal or one gym session, at `minute`.
+    // One glass of water, one snack or one gym session, at `minute`.
     addEntry(dateKey, kind, minute) {
       if (!LIST_KINDS.includes(kind)) return;
+      if (normalizeLog(this.days[dateKey])[kind].length >= (LIST_LIMITS[kind] ?? Infinity)) return;
       this.edit(dateKey, (log) => {
         log[kind] = [...log[kind], minute];
       });
     },
 
-    // Takes back the most recent glass, meal or session (for a mis-tap).
+    // Takes back the most recent glass, snack or session (for a mis-tap).
     removeLastEntry(dateKey, kind) {
       if (!LIST_KINDS.includes(kind) || !normalizeLog(this.days[dateKey])[kind].length) return;
       this.edit(dateKey, (log) => {
         const latest = log[kind].indexOf(Math.max(...log[kind]));
         log[kind] = log[kind].filter((_, i) => i !== latest);
+      });
+    },
+
+    // Breakfast, lunch or dinner: had (at `minute`) or not.
+    toggleMeal(dateKey, key, minute) {
+      if (!MEALS.some((m) => m.key === key)) return;
+      this.edit(dateKey, (log) => {
+        const { [key]: had, ...rest } = log.meals;
+        log.meals = had === undefined ? { ...log.meals, [key]: minute } : rest;
       });
     },
 
