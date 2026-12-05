@@ -73,9 +73,9 @@ Working end to end, not a skeleton:
 ## Tech stack
 
 - **Frontend**: Vue 3 (Composition API, `<script setup>`), Vue Router, Pinia, Vite, Tailwind CSS 3, Lucide icons
-- **Backend**: Node.js 20+ and Express 5 (ES modules), JWT authentication, bcrypt
+- **Backend**: Node.js 22+ and Express 5 (ES modules), JWT authentication, bcrypt
 - **Database**: PostgreSQL 16 via Sequelize (models and migrations)
-- **Tests and CI**: Vitest with Vue Test Utils, Node's test runner with supertest, and GitHub Actions (tests on Node 20 and 22, plus a Docker smoke test)
+- **Tests and CI**: Vitest with Vue Test Utils, Node's test runner with supertest, and GitHub Actions (tests on Node 22 and 24, plus a Docker smoke test)
 - **Packaging**: Docker Compose, with nginx serving the build and proxying the API
 
 ## Docker
@@ -114,7 +114,7 @@ To work on the code, run the backend and frontend with npm and keep only Postgre
 
 ### Prerequisites
 
-- Node.js 20+ and npm
+- Node.js 22+ and npm
 - A running PostgreSQL instance (via Docker Compose, or a local install)
 
 ### Setup
@@ -232,7 +232,7 @@ manself-webapp/
 ├── docs/screenshots/      # images used in this README
 ├── docker-compose.yml     # the zero-config stack
 ├── docker-compose.dev.yml # extra ports for developing outside Docker
-└── .github/workflows/     # CI: tests on Node 20 and 22, Docker smoke test
+└── .github/workflows/     # CI: tests on Node 22 and 24, Docker smoke test
 ```
 
 ## Credits
