@@ -3,7 +3,9 @@
 // stored; the server only keeps the daily logs (see services/dailyLogService.js).
 //
 // A day's log (minutes are minutes since that day's midnight):
-//   { sleepHours, wokeAt, water: [min], meals: [min], gym: [min], vitamins: { A: min, ... } }
+//   { sleepHours, wokeAt, water: [min], meals: { breakfast: min, lunch: min, dinner: min },
+//     snacks: [min], gym: [min], vitamins: { A: min, ... } }
+// A meal or vitamin that wasn't had is simply absent.
 //
 // A needs day runs from 04:00 to 03:59 the next morning, so a late glass of
 // water or a midnight snack still counts for the day you're finishing. Those
@@ -11,7 +13,7 @@
 //
 // The day starts low on purpose: you wake up thirsty and hungry, and only
 // Sleep can be full (six hours or more). The other bars drain as the day goes
-// on, and each glass, meal or vitamin tops its bar back up.
+// on, and each glass, meal, snack or vitamin tops its bar back up.
 
 import { parseDateKey, toDateKey } from './recurrence.js';
 
@@ -28,6 +30,18 @@ export const VITAMINS = [
   { key: 'K', label: 'K' },
   { key: 'omega3', label: 'Omega-3' },
 ];
+export const MEALS = [
+  { key: 'breakfast', label: 'Breakfast' },
+  { key: 'lunch', label: 'Lunch' },
+  { key: 'dinner', label: 'Dinner' },
+];
+// Snacks can be logged up to MAX_SNACKS a day. The first SNACKS_OK each top
+// Nutrition up a little; every one after that takes SNACK_PENALTY off it for
+// the rest of the day, however well the meals went, so ten snacks empty it.
+export const MAX_SNACKS = 10;
+export const SNACKS_OK = 5;
+const SNACK_TOP_UP = 0.1;
+const SNACK_PENALTY = 0.2;
 
 // When the day counts from if no sleep was logged and nothing was logged earlier.
 export const DEFAULT_WAKE_MINUTE = 7 * 60;
@@ -37,20 +51,14 @@ export const LATE_MINUTE = 22 * 60 + 30;
 const VITAMIN_DEADLINE_MINUTE = 12 * 60;
 
 // Bars that start low each morning, drain by the hour, and fill by entry.
-// Roughly: six glasses spread over the day keep Hydration green, and three
-// meals keep Nutrition there.
+// Roughly: six glasses spread over the day keep Hydration green, and
+// breakfast, lunch and dinner keep Nutrition there.
 const DRAINING = {
-  hydration: { start: 0.1, drainPerHour: 0.06, perEntry: 0.25 },
-  nutrition: { start: 0.2, drainPerHour: 0.07, perEntry: 0.45 },
+  hydration: { start: 0.1, drainPerHour: 0.06 },
+  nutrition: { start: 0.2, drainPerHour: 0.07 },
 };
-// Eating past a full Nutrition bar isn't wasted: the extra is "fullness",
-// which digests by the hour. From STUFFED_AT on the critter is stuffed: the
-// bar still reads full, but the mood counts Nutrition as only
-// STUFFED_NUTRITION. Three meals or six spread out never get there; three
-// meals an hour apart do, for about an hour.
-const FULLNESS_DIGEST_PER_HOUR = 0.1;
-export const STUFFED_AT = 0.25;
-export const STUFFED_NUTRITION = 0.45;
+const PER_GLASS = 0.25;
+const PER_MEAL = 0.5;
 // Sleep: 2 h or less is empty, 8 h is full, so 6 h lands right on green. It
 // holds all day (six hours keeps it green); evening tiredness shows in the
 // avatar's eyes instead (see LATE_MINUTE). Past OVERSLEEP_HOURS it drops
@@ -92,7 +100,8 @@ export function emptyLog() {
     sleepHours: null,
     wokeAt: null,
     water: [],
-    meals: [],
+    meals: {},
+    snacks: [],
     gym: [],
     vitamins: {},
   };
@@ -122,32 +131,27 @@ export function bandFor(level) {
 // When today started: the logged wake-up time, unless something was logged
 // even earlier.
 export function wakeMinute(log) {
-  const entries = [...log.water, ...log.meals, ...log.gym, ...Object.values(log.vitamins)];
+  const entries = [...log.water, ...Object.values(log.meals), ...log.snacks, ...log.gym, ...Object.values(log.vitamins)];
   return Math.min(log.wokeAt ?? DEFAULT_WAKE_MINUTE, ...entries);
 }
 
 // Walks a draining bar from wake-up to now: it drains between entries
-// (never below empty) and each entry tops it up (never above full). What an
-// entry would add past full goes into `overflow`, which digests by the hour
-// on its own while the bar drains as usual.
-function drainingLevel({ start, drainPerHour, perEntry }, entries, wake, now) {
+// (never below empty) and each entry, { at, amount }, tops it up (never above
+// full).
+function drainingLevel({ start, drainPerHour }, entries, wake, now) {
   let level = start;
-  let overflow = 0;
   let at = wake;
   const passTime = (until) => {
-    const hours = Math.max(0, until - at) / 60;
-    level = clamp(level - drainPerHour * hours);
-    overflow = Math.max(0, overflow - FULLNESS_DIGEST_PER_HOUR * hours);
+    level = clamp(level - (drainPerHour * Math.max(0, until - at)) / 60);
   };
-  for (const entry of entries.filter((m) => m <= now).sort((a, b) => a - b)) {
-    const time = Math.max(entry, wake);
+  for (const entry of entries.filter((e) => e.at <= now).sort((a, b) => a.at - b.at)) {
+    const time = Math.max(entry.at, wake);
     passTime(time);
-    overflow += Math.max(0, level + perEntry - 1);
-    level = clamp(level + perEntry);
+    level = clamp(level + entry.amount);
     at = time;
   }
   passTime(now);
-  return { level, overflow };
+  return level;
 }
 
 function sleepLevel(hours) {
@@ -175,17 +179,23 @@ export function computeNeeds(days, todayKey, now) {
   const log = normalizeLog(days[todayKey]);
   const wake = wakeMinute(log);
   const water = log.water.filter((m) => m <= now);
-  const meals = log.meals.filter((m) => m <= now);
+  const mealsHad = MEALS.map((meal) => meal.key).filter((key) => log.meals[key] !== undefined && log.meals[key] <= now);
+  const snacks = log.snacks.filter((m) => m <= now).sort((a, b) => a - b);
+  const extraSnacks = Math.max(0, snacks.length - SNACKS_OK);
   const vitaminsTaken = Object.entries(log.vitamins)
     .filter(([key, m]) => m <= now && VITAMINS.some((v) => v.key === key))
     .map(([key]) => key);
   const gymHoursAgo = hoursSinceGym(days, todayKey, now);
-  const nutrition = drainingLevel(DRAINING.nutrition, log.meals, wake, now);
+  const nutritionEntries = [
+    ...mealsHad.map((key) => ({ at: log.meals[key], amount: PER_MEAL })),
+    ...snacks.slice(0, SNACKS_OK).map((at) => ({ at, amount: SNACK_TOP_UP })),
+  ];
+  const nutrition = drainingLevel(DRAINING.nutrition, nutritionEntries, wake, now) - SNACK_PENALTY * extraSnacks;
 
   const levels = {
     sleep: sleepLevel(log.sleepHours),
-    hydration: drainingLevel(DRAINING.hydration, log.water, wake, now).level,
-    nutrition: nutrition.level,
+    hydration: drainingLevel(DRAINING.hydration, water.map((at) => ({ at, amount: PER_GLASS })), wake, now),
+    nutrition: clamp(nutrition),
     fitness: gymHoursAgo === null ? 0 : clamp(1 - gymHoursAgo / FITNESS_DRAIN_HOURS),
     vitamins: vitaminsTaken.length / VITAMINS.length,
   };
@@ -195,9 +205,9 @@ export function computeNeeds(days, todayKey, now) {
     facts: {
       sleepHours: log.sleepHours,
       waterMl: water.length * WATER_GLASS_ML,
-      meals: meals.length,
-      fullness: nutrition.overflow,
-      stuffed: nutrition.overflow >= STUFFED_AT,
+      mealsHad,
+      snacks: snacks.length,
+      tooManySnacks: extraSnacks > 0,
       gymToday: log.gym.some((m) => m <= now),
       gymHoursAgo,
       vitaminsTaken,
@@ -207,15 +217,14 @@ export function computeNeeds(days, todayKey, now) {
 
 // The overall mood: the average essential need, lifted when the day's chores
 // are done. A red essential caps it at Uneasy; Content with every bar green
-// is Super. While stuffed, Nutrition counts as STUFFED_NUTRITION.
-export function computeMood(levels, { choresAllDone = false, stuffed = false } = {}) {
-  const counted = stuffed ? { ...levels, nutrition: Math.min(levels.nutrition, STUFFED_NUTRITION) } : levels;
-  const average = ESSENTIAL_KEYS.reduce((sum, key) => sum + counted[key], 0) / ESSENTIAL_KEYS.length;
+// is Super, unless there were too many snacks today.
+export function computeMood(levels, { choresAllDone = false, tooManySnacks = false } = {}) {
+  const average = ESSENTIAL_KEYS.reduce((sum, key) => sum + levels[key], 0) / ESSENTIAL_KEYS.length;
   const score = clamp(average + (choresAllDone ? CHORES_DONE_BONUS : 0));
 
   let band = bandFor(score);
-  if (ESSENTIAL_KEYS.some((key) => counted[key] < RED_BELOW) && band.min > UNEASY.min) band = UNEASY;
-  if (band.key === 'content' && NEED_KEYS.every((key) => counted[key] >= GREEN_AT)) band = SUPER_MOOD;
+  if (ESSENTIAL_KEYS.some((key) => levels[key] < RED_BELOW) && band.min > UNEASY.min) band = UNEASY;
+  if (band.key === 'content' && !tooManySnacks && NEED_KEYS.every((key) => levels[key] >= GREEN_AT)) band = SUPER_MOOD;
   return { score, band };
 }
 
@@ -237,7 +246,7 @@ export function moodletsFor({ levels, facts }, now, { choresAllDone = false } = 
   if (levels.hydration < 0.3) add('thirsty', 'Thirsty', 'bad');
   else if (levels.hydration >= 0.66) add('hydrated', 'Well hydrated', 'good');
 
-  if (facts.stuffed) add('stuffed', 'Stuffed', 'bad');
+  if (facts.tooManySnacks) add('too-many-snacks', 'Too many snacks', 'bad');
   else if (levels.nutrition < 0.3) add('hungry', 'Hungry', 'bad');
   else if (levels.nutrition >= 0.66) add('fed', 'Well fed', 'good');
 

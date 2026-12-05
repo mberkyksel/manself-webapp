@@ -15,7 +15,8 @@ const FULL_DAY = {
   sleepHours: 8,
   wokeAt: at(7),
   water: [at(8), at(9), at(9, 30)],
-  meals: [at(8), at(9, 30)],
+  meals: { breakfast: at(8) },
+  snacks: [at(9), at(9, 30)],
   gym: [at(9)],
   vitamins: { A: at(8), B: at(8), C: at(8), D: at(8), K: at(8), omega3: at(8) },
 };

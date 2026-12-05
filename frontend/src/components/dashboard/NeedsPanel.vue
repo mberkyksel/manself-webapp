@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Dumbbell, GlassWater, Minus, Moon, Pill, Plus, Utensils } from '@lucide/vue';
 import { useMood } from '../../composables/useMood.js';
 import { useDailyLogStore } from '../../stores/dailyLogStore.js';
-import { STUFFED_NUTRITION, VITAMINS, WATER_GOAL_ML, bandFor } from '../../utils/needs.js';
+import { MAX_SNACKS, MEALS, VITAMINS, WATER_GOAL_ML, bandFor } from '../../utils/needs.js';
 
 // The Sims-style needs panel: one bar per need, draining through the day,
 // with the buttons that fill it right next to it. What's logged is saved per
@@ -15,6 +15,12 @@ const { todayKey, minute, needs, mood, moodlets } = useMood();
 // Half hours from 3 to 12.
 const SLEEP_CHOICES = Array.from({ length: 19 }, (_, i) => 3 + i / 2);
 const formatHours = (hours) => `${String(hours).replace('.5', '½')} h`;
+
+function describeNutrition({ mealsHad, snacks, tooManySnacks }) {
+  const meals = `${mealsHad.length} of ${MEALS.length} meals`;
+  if (snacks === 0) return meals;
+  return `${meals}, ${snacks} snack${snacks === 1 ? '' : 's'}${tooManySnacks ? ' (too many)' : ''}`;
+}
 
 function describeGym({ gymToday, gymHoursAgo }) {
   if (gymToday) return 'Gym today';
@@ -42,9 +48,7 @@ const rows = computed(() => {
       key: 'nutrition',
       label: 'Nutrition',
       icon: Utensils,
-      fact: `${facts.meals} meal${facts.meals === 1 ? '' : 's'} today${facts.stuffed ? ', stuffed' : ''}`,
-      // Stuffed: the bar stays full but goes yellow, as the mood counts it.
-      band: facts.stuffed ? { ...bandFor(STUFFED_NUTRITION), label: 'Stuffed' } : null,
+      fact: describeNutrition(facts),
     },
     {
       key: 'fitness',
@@ -60,12 +64,13 @@ const rows = computed(() => {
     },
   ].map((row) => {
     const level = levels[row.key];
-    return { ...row, percent: Math.round(level * 100), band: row.band ?? bandFor(level) };
+    return { ...row, percent: Math.round(level * 100), band: bandFor(level) };
   });
 });
 
 const sleepValue = computed(() => needs.value.facts.sleepHours ?? '');
 const taken = computed(() => new Set(needs.value.facts.vitaminsTaken));
+const mealsHad = computed(() => new Set(needs.value.facts.mealsHad));
 
 function onSleepChange(event) {
   const { value } = event.target;
@@ -73,6 +78,7 @@ function onSleepChange(event) {
 }
 const add = (kind) => dailyLogStore.addEntry(todayKey.value, kind, minute.value);
 const removeLast = (kind) => dailyLogStore.removeLastEntry(todayKey.value, kind);
+const toggleMeal = (key) => dailyLogStore.toggleMeal(todayKey.value, key, minute.value);
 const toggleVitamin = (key) => dailyLogStore.toggleVitamin(todayKey.value, key, minute.value);
 </script>
 
@@ -144,18 +150,45 @@ const toggleVitamin = (key) => dailyLogStore.toggleVitamin(todayKey.value, key, 
           </template>
 
           <template v-else-if="row.key === 'nutrition'">
-            <button
-              v-if="needs.facts.meals > 0"
-              type="button"
-              class="needs-panel__btn needs-panel__btn--icon"
-              aria-label="Remove the last meal"
-              @click="removeLast('meals')"
+            <div class="needs-panel__chips" role="group" aria-label="Meals had today">
+              <button
+                v-for="meal in MEALS"
+                :key="meal.key"
+                type="button"
+                class="needs-panel__chip"
+                :class="{ 'needs-panel__chip--on': mealsHad.has(meal.key) }"
+                :aria-pressed="mealsHad.has(meal.key)"
+                @click="toggleMeal(meal.key)"
+              >
+                {{ meal.label }}
+              </button>
+            </div>
+            <div
+              class="needs-panel__stepper"
+              :class="{ 'needs-panel__stepper--over': needs.facts.tooManySnacks }"
+              role="group"
+              aria-label="Snacks today"
             >
-              <Minus :size="14" />
-            </button>
-            <button type="button" class="needs-panel__btn" @click="add('meals')">
-              <Plus :size="14" aria-hidden="true" /> Meal
-            </button>
+              <button
+                type="button"
+                class="needs-panel__btn needs-panel__btn--icon"
+                aria-label="Remove the last snack"
+                :disabled="needs.facts.snacks === 0"
+                @click="removeLast('snacks')"
+              >
+                <Minus :size="14" />
+              </button>
+              <span class="needs-panel__count" aria-live="polite">{{ needs.facts.snacks }} snack{{ needs.facts.snacks === 1 ? '' : 's' }}</span>
+              <button
+                type="button"
+                class="needs-panel__btn needs-panel__btn--icon"
+                aria-label="Add a snack"
+                :disabled="needs.facts.snacks >= MAX_SNACKS"
+                @click="add('snacks')"
+              >
+                <Plus :size="14" />
+              </button>
+            </div>
           </template>
 
           <template v-else-if="row.key === 'fitness'">
@@ -173,7 +206,7 @@ const toggleVitamin = (key) => dailyLogStore.toggleVitamin(todayKey.value, key, 
             </button>
           </template>
 
-          <div v-else class="needs-panel__vitamins" role="group" aria-label="Vitamins taken today">
+          <div v-else class="needs-panel__chips" role="group" aria-label="Vitamins taken today">
             <button
               v-for="vitamin in VITAMINS"
               :key="vitamin.key"
@@ -278,7 +311,7 @@ const toggleVitamin = (key) => dailyLogStore.toggleVitamin(todayKey.value, key, 
   @apply flex flex-wrap items-center gap-1.5 sm:justify-end;
 }
 .needs-panel__btn {
-  @apply inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700;
+  @apply inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600;
 }
 .needs-panel__btn--icon {
   @apply px-1.5;
@@ -286,8 +319,17 @@ const toggleVitamin = (key) => dailyLogStore.toggleVitamin(todayKey.value, key, 
 .needs-panel__select {
   @apply rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 focus:border-indigo-300 focus:outline-none;
 }
-.needs-panel__vitamins {
+.needs-panel__chips {
   @apply flex flex-wrap gap-1;
+}
+.needs-panel__stepper {
+  @apply inline-flex items-center gap-1.5;
+}
+.needs-panel__count {
+  @apply min-w-[4.5rem] text-center text-xs font-medium tabular-nums text-slate-600;
+}
+.needs-panel__stepper--over .needs-panel__count {
+  @apply text-rose-600;
 }
 .needs-panel__chip {
   @apply rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:border-indigo-300;

@@ -3,7 +3,7 @@ import {
   CHORES_DONE_BONUS,
   DEFAULT_WAKE_MINUTE,
   LATE_MINUTE,
-  STUFFED_AT,
+  MAX_SNACKS,
   bandFor,
   computeMood,
   computeNeeds,
@@ -42,7 +42,7 @@ describe('a new day', () => {
   });
 
   it('works with a missing or partial log', () => {
-    expect(computeNeeds({}, TODAY, at(12)).facts).toMatchObject({ sleepHours: null, waterMl: 0, meals: 0 });
+    expect(computeNeeds({}, TODAY, at(12)).facts).toMatchObject({ sleepHours: null, waterMl: 0, mealsHad: [], snacks: 0, tooManySnacks: false });
     expect(computeNeeds({ [TODAY]: { sleepHours: 8 } }, TODAY, at(8)).levels.sleep).toBeGreaterThan(0.9);
   });
 });
@@ -124,64 +124,68 @@ describe('Hydration and Nutrition', () => {
   });
 
   it('ignores entries later than now', () => {
-    const days = { [TODAY]: log({ wokeAt: at(7), meals: [at(13)] }) };
+    const days = { [TODAY]: log({ wokeAt: at(7), meals: { lunch: at(13) }, snacks: [at(12, 30)] }) };
     expect(levelsAt(days, at(12)).nutrition).toBeLessThan(0.2);
-    expect(computeNeeds(days, TODAY, at(12)).facts.meals).toBe(0);
+    expect(computeNeeds(days, TODAY, at(12)).facts).toMatchObject({ mealsHad: [], snacks: 0 });
   });
 });
 
-describe('eating too much', () => {
-  // Woke at 07:00; the most fullness the day reached, and whether that was stuffed.
-  const peak = (meals) => {
-    const days = { [TODAY]: log({ wokeAt: at(7), meals }) };
-    let most = 0;
-    for (let now = at(7); now <= at(23, 59); now += 1) {
-      most = Math.max(most, computeNeeds(days, TODAY, now).facts.fullness);
-    }
-    return most;
-  };
-  const stuffedMinutes = (meals) => {
-    const days = { [TODAY]: log({ wokeAt: at(7), meals }) };
-    let minutes = 0;
-    for (let now = at(7); now <= at(23, 59); now += 1) {
-      if (computeNeeds(days, TODAY, now).facts.stuffed) minutes += 1;
-    }
-    return minutes;
-  };
+describe('meals and snacks', () => {
+  const MEALS_SPREAD = { breakfast: at(8), lunch: at(13), dinner: at(19) };
+  const day = (fields) => ({ [TODAY]: log({ sleepHours: 8, wokeAt: at(7), ...fields }) });
+  // Every snack at 16:00, after lunch.
+  const snacks = (count) => Array(count).fill(at(16));
 
-  it('three meals spread over the day never overflow', () => {
-    expect(peak([at(8), at(13), at(19)])).toBe(0);
+  it('breakfast, lunch and dinner keep Nutrition green through the evening', () => {
+    expect(bandFor(levelsAt(day({ meals: MEALS_SPREAD }), at(20)).nutrition).key).toBe('content');
+    expect(computeNeeds(day({ meals: MEALS_SPREAD }), TODAY, at(20)).facts.mealsHad).toEqual(['breakfast', 'lunch', 'dinner']);
   });
 
-  it('six meals spread out come close but stay below stuffed', () => {
-    const most = peak([at(7), at(10), at(13), at(16), at(19), at(22)]);
-    expect(most).toBeCloseTo(0.24);
-    expect(most).toBeLessThan(STUFFED_AT);
+  it('counts only the meals already had, in breakfast, lunch, dinner order', () => {
+    const facts = computeNeeds(day({ meals: { dinner: at(19), breakfast: at(8) } }), TODAY, at(12)).facts;
+    expect(facts.mealsHad).toEqual(['breakfast']);
   });
 
-  it('three meals an hour apart are stuffed for about an hour', () => {
-    expect(peak([at(8), at(9), at(10)])).toBeCloseTo(0.34);
-    expect(stuffedMinutes([at(8), at(9), at(10)])).toBeCloseTo(54, -1);
+  it('tops Nutrition up a little for each of the first five snacks', () => {
+    const without = levelsAt(day({ meals: { breakfast: at(8) } }), at(16)).nutrition;
+    const withTwo = levelsAt(day({ meals: { breakfast: at(8) }, snacks: snacks(2) }), at(16)).nutrition;
+    expect(withTwo - without).toBeCloseTo(0.2);
+    expect(computeNeeds(day({ snacks: snacks(5) }), TODAY, at(16)).facts.tooManySnacks).toBe(false);
   });
 
-  it('four meals two hours apart are stuffed for about half an hour', () => {
-    expect(peak([at(8), at(10), at(12), at(14)])).toBeCloseTo(0.31);
-    expect(stuffedMinutes([at(8), at(10), at(12), at(14)])).toBeCloseTo(36, -1);
+  it('takes a fifth off Nutrition for every snack past the fifth, so ten empty it', () => {
+    const nutrition = (count) => levelsAt(day({ meals: MEALS_SPREAD, snacks: snacks(count) }), at(20)).nutrition;
+    const five = nutrition(5);
+    expect(nutrition(6)).toBeCloseTo(five - 0.2);
+    expect(nutrition(8)).toBeCloseTo(five - 0.6);
+    expect(nutrition(MAX_SNACKS)).toBe(0);
   });
 
-  it('keeps the bar full but counts Nutrition low for the mood, and says so', () => {
-    const days = {
-      [TODAY]: log({ sleepHours: 8, wokeAt: at(7), meals: [at(8), at(9), at(10)], water: [at(9), at(9), at(10)] }),
-    };
-    const needs = computeNeeds(days, TODAY, at(10));
-    expect(needs.levels.nutrition).toBe(1);
-    expect(needs.facts.stuffed).toBe(true);
+  it('keeps the penalty for the rest of the day, whatever is eaten after', () => {
+    const morningSnacks = (count) => day({ meals: { lunch: at(13), dinner: at(19) }, snacks: Array(count).fill(at(10)) });
+    expect(levelsAt(morningSnacks(8), at(20)).nutrition).toBeCloseTo(levelsAt(morningSnacks(5), at(20)).nutrition - 0.6);
+  });
 
-    const full = computeMood(needs.levels).score;
-    const stuffed = computeMood(needs.levels, { stuffed: true }).score;
-    expect(full - stuffed).toBeCloseTo((1 - 0.45) / 3);
-    expect(moodletsFor(needs, at(10)).map((m) => m.key)).toContain('stuffed');
-    expect(moodletsFor(needs, at(10)).map((m) => m.key)).not.toContain('fed');
+  // The reported bug: twenty meals and the critter was still happy.
+  it('makes the mood unhappy with ten snacks, however good the rest of the day is', () => {
+    const needs = computeNeeds(day({ meals: MEALS_SPREAD, snacks: snacks(MAX_SNACKS), water: Array(6).fill(at(19)) }), TODAY, at(20));
+    expect(bandFor(needs.levels.hydration).key).toBe('content');
+    expect(computeMood(needs.levels, { choresAllDone: true }).band.key).toBe('uneasy');
+    const moodlets = moodletsFor(needs, at(20)).map((m) => m.key);
+    expect(moodlets).toContain('too-many-snacks');
+    expect(moodlets).not.toContain('fed');
+  });
+
+  it('lowers the mood a step at a time from the sixth snack on', () => {
+    const mood = (count) =>
+      computeMood(levelsAt(day({ meals: MEALS_SPREAD, snacks: snacks(count), water: Array(6).fill(at(19)) }), at(20))).score;
+    expect(mood(5)).toBeGreaterThanOrEqual(mood(0));
+    expect(mood(6)).toBeLessThan(mood(5));
+    // The sixth already costs Super, even while every bar is still green.
+    const sixth = computeNeeds(day({ meals: MEALS_SPREAD, snacks: snacks(6), water: Array(6).fill(at(19)), gym: [at(18)], vitamins: { A: 1, B: 1, C: 1, D: 1, K: 1, omega3: 1 } }), TODAY, at(20));
+    expect(computeMood(sixth.levels).band.key).toBe('super');
+    expect(computeMood(sixth.levels, { tooManySnacks: sixth.facts.tooManySnacks }).band.key).toBe('content');
+    expect(mood(7)).toBeLessThan(mood(6));
   });
 });
 
@@ -252,7 +256,7 @@ describe('mood', () => {
     expect(computeMood(levels(0.9, { fitness: 0.5 })).band.key).toBe('content');
     // Right on the green line counts.
     expect(computeMood(levels(0.66)).band.key).toBe('super');
-    expect(computeMood(levels(0.9), { stuffed: true }).band.key).not.toBe('super');
+    expect(computeMood(levels(0.9), { tooManySnacks: true }).band.key).toBe('content');
   });
 
   it('gets a lift when all chores are done', () => {

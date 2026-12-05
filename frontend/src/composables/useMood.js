@@ -28,7 +28,7 @@ export function useMood() {
   const mood = computed(() =>
     computeMood(needs.value.levels, {
       choresAllDone: choresAllDone.value,
-      stuffed: needs.value.facts.stuffed,
+      tooManySnacks: needs.value.facts.tooManySnacks,
     }),
   );
   const tired = computed(() => isTired(needs.value.levels, minute.value));
