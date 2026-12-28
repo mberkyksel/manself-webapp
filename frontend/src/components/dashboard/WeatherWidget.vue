@@ -32,6 +32,14 @@ const GRADIENTS = {
 };
 
 const gradientClass = computed(() => GRADIENTS[weather.value?.icon] || 'from-sky-400 to-blue-500');
+
+// Both services ask to be credited wherever their data is shown (Open-Meteo
+// under CC BY 4.0). The backend says which one answered.
+const CREDITS = {
+  'open-meteo': { name: 'Open-Meteo.com', url: 'https://open-meteo.com/' },
+  openweather: { name: 'OpenWeather', url: 'https://openweathermap.org/' },
+};
+const credit = computed(() => CREDITS[weather.value?.provider] ?? null);
 </script>
 
 <template>
@@ -64,6 +72,13 @@ const gradientClass = computed(() => GRADIENTS[weather.value?.icon] || 'from-sky
         {{ source === 'profile' ? 'Your saved location.' : 'Default location.' }}
         <router-link :to="{ name: 'settings' }" class="weather-card__source-link">Change</router-link>
       </p>
+
+      <p v-if="credit" class="weather-card__credit">
+        Weather data by
+        <a :href="credit.url" target="_blank" rel="noopener noreferrer" class="weather-card__credit-link">{{
+          credit.name
+        }}</a>
+      </p>
     </div>
   </div>
 </template>
@@ -95,6 +110,12 @@ const gradientClass = computed(() => GRADIENTS[weather.value?.icon] || 'from-sky
 }
 .weather-card__source-link {
   @apply font-medium text-white underline;
+}
+.weather-card__credit {
+  @apply mt-1.5 text-[10px] text-white/60;
+}
+.weather-card__credit-link {
+  @apply text-white/80 underline decoration-white/40 underline-offset-2 hover:text-white;
 }
 .weather-card__body {
   @apply bg-gradient-to-br p-4 text-white;
