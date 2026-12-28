@@ -48,6 +48,7 @@ describe('GET /api/weather', () => {
       windSpeed: 3,
       description: 'clear sky',
       icon: '01d',
+      provider: 'openweather',
     });
 
     const url = new URL(fetchMock.mock.calls[0].arguments[0]);
@@ -138,6 +139,7 @@ describe('GET /api/weather without an OpenWeather key (Open-Meteo)', () => {
       windSpeed: 4.1,
       description: 'rain',
       icon: '10d',
+      provider: 'open-meteo',
     });
 
     const urls = fetchMock.mock.calls.map((call) => new URL(call.arguments[0]));

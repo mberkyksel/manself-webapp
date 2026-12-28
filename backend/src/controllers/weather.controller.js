@@ -7,6 +7,11 @@ const OPENWEATHER_URL = 'https://api.openweathermap.org/data/2.5/weather';
 const OPEN_METEO_FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const OPEN_METEO_GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
+// Each answer says which service it came from, so the weather card can
+// credit it: both ask for attribution (Open-Meteo under CC BY 4.0).
+const PROVIDER_OPENWEATHER = 'openweather';
+const PROVIDER_OPEN_METEO = 'open-meteo';
+
 // WMO weather code -> [OpenWeather icon number, description]. The frontend's
 // icons are keyed on OpenWeather's codes ('01d', '10n', ...), so the other
 // provider's answer is translated to that vocabulary.
@@ -132,6 +137,7 @@ async function fetchFromOpenWeather({ lat, lon, city }) {
     windSpeed: data.wind?.speed,
     description: data.weather?.[0]?.description,
     icon: data.weather?.[0]?.icon,
+    provider: PROVIDER_OPENWEATHER,
   };
 }
 
@@ -187,6 +193,7 @@ async function fetchFromOpenMeteo({ lat, lon, city }) {
     windSpeed: current.wind_speed_10m,
     description,
     icon: `${iconNumber}${current.is_day ? 'd' : 'n'}`,
+    provider: PROVIDER_OPEN_METEO,
   };
 }
 
