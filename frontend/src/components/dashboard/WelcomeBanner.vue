@@ -50,14 +50,17 @@ const doneChoresCount = computed(() => todaysChores.value.filter((chore) => chor
 
 <template>
   <div class="welcome-banner">
+    <!-- A toggle button: the name stays the same and aria-pressed says
+         whether the widget is showing; the tooltip says what a click does. -->
     <button
       type="button"
       class="welcome-banner__chores-toggle"
+      aria-label="House Chores widget"
       :aria-pressed="choresOpen"
       :title="choresOpen ? 'Hide House Chores widget' : 'Show House Chores widget'"
       @click="$emit('toggle-chores')"
     >
-      <House :size="18" />
+      <House :size="18" aria-hidden="true" />
     </button>
 
     <div class="welcome-banner__body">
@@ -68,10 +71,18 @@ const doneChoresCount = computed(() => todaysChores.value.filter((chore) => chor
         <p class="welcome-banner__subtitle">Here's what's happening today.</p>
 
         <div class="welcome-banner__stats">
-          <span class="welcome-banner__stat">📅 {{ eventsToday }} event{{ eventsToday === 1 ? '' : 's' }} </span>
-          <span class="welcome-banner__stat">✓ {{ todosToday }} todo{{ todosToday === 1 ? '' : 's' }} </span>
+          <!-- The emojis are decoration, so screen readers skip them; "2/3"
+               is read as "2 of 3" instead of a fraction or a date. -->
+          <span class="welcome-banner__stat">
+            <span aria-hidden="true">📅</span> {{ eventsToday }} event{{ eventsToday === 1 ? '' : 's' }}
+          </span>
+          <span class="welcome-banner__stat">
+            <span aria-hidden="true">✓</span> {{ todosToday }} todo{{ todosToday === 1 ? '' : 's' }}
+          </span>
           <span v-if="todaysChores.length" class="welcome-banner__stat welcome-banner__stat--chores">
-            🧹 {{ doneChoresCount }}/{{ todaysChores.length }} house dut{{ todaysChores.length === 1 ? 'y' : 'ies' }}
+            <span aria-hidden="true">🧹 {{ doneChoresCount }}/{{ todaysChores.length }}</span>
+            <span class="sr-only">{{ doneChoresCount }} of {{ todaysChores.length }}</span>
+            house dut{{ todaysChores.length === 1 ? 'y' : 'ies' }}
           </span>
         </div>
       </div>
